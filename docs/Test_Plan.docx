@@ -1,6 +1,0 @@
-1.M?c tiêu: T? d?ng hóa ki?m th? ch?c nang Qu?n lý gi? hàng trên website SauceDemo.
-2.Ph?m vi (Scope):
--Ki?m th?: Thêm/xóa s?n ph?m ? trang Inventory, ki?m tra thông tin/xóa/di?u hu?ng/luu tr?ng thái ? trang Shopping Cart.
--Không ki?m th?: Ch?c nang Login/Logout ch? dùng làm bu?c ti?n di?u ki?n.
-3.Môi tru?ng ki?m th?: H? di?u hành Windows, trình duy?t C?c C?c, ngôn ng? Python, thu vi?n Selenium WebDriver & Pytest.
-4.Quy u?c d?t tên (Naming Convention): Quy d?nh cho c? nhóm d?t tên file test b?t d?u b?ng TEST_..., tên hàm test kh?p v?i mã trong Excel (ví d?: TEST_TC_CART_01).
