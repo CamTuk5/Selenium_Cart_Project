@@ -1,4 +1,4 @@
-import time
+
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
@@ -15,24 +15,28 @@ class LoginPage:
         self.wait = WebDriverWait(driver, 10)
 
     def login(self, username, password):
-        self.wait.until(
+        username_input = self.wait.until(
             EC.visibility_of_element_located(self.USERNAME)
-        ).send_keys(username)
+        )
+        username_input.clear()
+        username_input.send_keys(username)
 
-        time.sleep(1)
+        password_input = self.wait.until(
+            EC.visibility_of_element_located(self.PASSWORD)
+        )
+        password_input.clear()
+        password_input.send_keys(password)
 
-        self.driver.find_element(
-            *self.PASSWORD
-        ).send_keys(password)
-
-        time.sleep(1)
-
-        self.driver.find_element(
-            *self.LOGIN_BUTTON
+        self.wait.until(
+            EC.element_to_be_clickable(self.LOGIN_BUTTON)
         ).click()
 
         self.wait.until(
             EC.url_contains("inventory.html")
         )
 
-        time.sleep(3)
+        self.wait.until(
+            EC.visibility_of_element_located(
+                (By.CLASS_NAME, "inventory_list")
+            )
+        )

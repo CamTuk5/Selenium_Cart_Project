@@ -1,11 +1,12 @@
-
-import time
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
+from selenium.common.exceptions import StaleElementReferenceException
 
 
 class InventoryPage:
+
+    # ==================== LOCATORS ====================
 
     PRODUCT_ITEM = (By.CLASS_NAME, "inventory_item")
     PRODUCT_NAME = (By.CLASS_NAME, "inventory_item_name")
@@ -22,9 +23,32 @@ class InventoryPage:
     MENU_BUTTON = (By.ID, "react-burger-menu-btn")
     LOGOUT_LINK = (By.ID, "logout_sidebar_link")
 
+    # ==================== KHỞI TẠO ====================
+
     def __init__(self, driver):
         self.driver = driver
-        self.wait = WebDriverWait(driver, 10)
+
+        self.wait = WebDriverWait(
+            driver,
+            10,
+            ignored_exceptions=(
+                StaleElementReferenceException,
+            )
+        )
+
+    # ==================== CLICK ELEMENT ====================
+
+    def click_element(self, element):
+        self.driver.execute_script(
+            "arguments[0].scrollIntoView({block: 'center'});",
+            element
+        )
+
+        self.wait.until(
+            EC.element_to_be_clickable(element)
+        ).click()
+
+    # ==================== TÌM SẢN PHẨM ====================
 
     def get_product(self, product_name):
         products = self.wait.until(
@@ -45,44 +69,69 @@ class InventoryPage:
             f"Không tìm thấy sản phẩm: {product_name}"
         )
 
+    # ==================== THÊM SẢN PHẨM ====================
+
     def add_product(self, product_name):
+        old_count = self.get_cart_count()
+
         product = self.get_product(product_name)
 
         button = product.find_element(
-            By.CSS_SELECTOR, "button[id^='add-to-cart']"
+            By.CSS_SELECTOR,
+            "button[id^='add-to-cart']"
         )
 
-        self.driver.execute_script(
-            "arguments[0].scrollIntoView({block: 'center'});",
-            button
-        )
-
-        time.sleep(1)
-
-        button.click()
-
-        time.sleep(2)
+        self.click_element(button)
 
         self.wait.until(
             lambda driver:
-            self.get_product_button_text(product_name) == "Remove"
+            self.get_product_button_text(product_name) == "Remove",
+            message=f"Không thêm được sản phẩm: {product_name}"
         )
 
+        self.wait.until(
+            lambda driver:
+            self.get_cart_count() == old_count + 1,
+            message="Số lượng giỏ hàng không tăng"
+        )
+
+    # ==================== XÓA SẢN PHẨM ====================
+
     def remove_product(self, product_name):
+        old_count = self.get_cart_count()
+
         product = self.get_product(product_name)
 
-        product.find_element(
-            By.CSS_SELECTOR, "button[id^='remove']"
-        ).click()
+        button = product.find_element(
+            By.CSS_SELECTOR,
+            "button[id^='remove']"
+        )
 
-        time.sleep(2)
+        self.click_element(button)
+
+        self.wait.until(
+            lambda driver:
+            self.get_product_button_text(product_name) == "Add to cart",
+            message=f"Không xóa được sản phẩm: {product_name}"
+        )
+
+        self.wait.until(
+            lambda driver:
+            self.get_cart_count() == old_count - 1,
+            message="Số lượng giỏ hàng không giảm"
+        )
+
+    # ==================== TRẠNG THÁI NÚT ====================
 
     def get_product_button_text(self, product_name):
         product = self.get_product(product_name)
 
         return product.find_element(
-            By.TAG_NAME, "button"
+            By.TAG_NAME,
+            "button"
         ).text
+
+    # ==================== LẤY GIÁ SẢN PHẨM ====================
 
     def get_product_price(self, product_name):
         product = self.get_product(product_name)
@@ -91,12 +140,16 @@ class InventoryPage:
             *self.PRODUCT_PRICE
         ).text
 
+    # ==================== LẤY MÔ TẢ ====================
+
     def get_product_description(self, product_name):
         product = self.get_product(product_name)
 
         return product.find_element(
             *self.PRODUCT_DESC
         ).text
+
+    # ==================== SỐ LƯỢNG GIỎ HÀNG ====================
 
     def get_cart_count(self):
         badges = self.driver.find_elements(
@@ -108,45 +161,75 @@ class InventoryPage:
 
         return int(badges[0].text)
 
+    # ==================== MỞ GIỎ HÀNG ====================
+
     def open_cart(self):
-        cart_button = self.wait.until(
-            EC.element_to_be_clickable(self.CART_LINK)
-        )
-
         self.driver.execute_script(
-            "arguments[0].scrollIntoView({block: 'center'});",
-            cart_button
+            "window.scrollTo(0, 0);"
         )
 
-        time.sleep(1)
+        cart_button = self.wait.until(
+            EC.element_to_be_clickable(
+                self.CART_LINK
+            )
+        )
 
-        cart_button.click()
-
-        time.sleep(2)
+        self.click_element(cart_button)
 
         self.wait.until(
-            EC.url_contains("cart.html")
+            EC.url_contains("cart.html"),
+            message="Không chuyển được sang trang Cart"
         )
+
+        self.wait.until(
+            EC.visibility_of_element_located(
+                (By.CLASS_NAME, "cart_list")
+            )
+        )
+
+    # ==================== MỞ CHI TIẾT SẢN PHẨM ====================
 
     def open_product_detail(self, product_name):
         product = self.get_product(product_name)
 
-        product.find_element(
+        product_link = product.find_element(
             *self.PRODUCT_NAME
-        ).click()
-
-        self.wait.until(
-            EC.url_contains("inventory-item.html")
         )
 
-        time.sleep(2)
+        self.click_element(product_link)
+
+        self.wait.until(
+            EC.url_contains("inventory-item.html"),
+            message="Không mở được trang chi tiết sản phẩm"
+        )
+
+    # ==================== THÊM TỪ TRANG CHI TIẾT ====================
 
     def add_product_from_detail(self):
-        self.wait.until(
-            EC.element_to_be_clickable(self.DETAIL_ADD)
-        ).click()
+        old_count = self.get_cart_count()
 
-        time.sleep(2)
+        button = self.wait.until(
+            EC.element_to_be_clickable(
+                self.DETAIL_ADD
+            )
+        )
+
+        self.click_element(button)
+
+        self.wait.until(
+            EC.visibility_of_element_located(
+                self.DETAIL_REMOVE
+            ),
+            message="Nút chưa chuyển thành Remove"
+        )
+
+        self.wait.until(
+            lambda driver:
+            self.get_cart_count() == old_count + 1,
+            message="Số lượng giỏ hàng không tăng"
+        )
+
+    # ==================== TRẠNG THÁI NÚT CHI TIẾT ====================
 
     def get_detail_button_text(self):
         return self.wait.until(
@@ -155,29 +238,45 @@ class InventoryPage:
             )
         ).text
 
+    # ==================== QUAY LẠI INVENTORY ====================
+
     def back_to_inventory(self):
-        self.wait.until(
-            EC.element_to_be_clickable(self.BACK_BUTTON)
-        ).click()
+        button = self.wait.until(
+            EC.element_to_be_clickable(
+                self.BACK_BUTTON
+            )
+        )
+
+        self.click_element(button)
 
         self.wait.until(
             EC.url_contains("inventory.html")
         )
 
-        time.sleep(2)
+        self.wait.until(
+            EC.visibility_of_element_located(
+                (By.CLASS_NAME, "inventory_list")
+            )
+        )
+
+    # ==================== ĐĂNG XUẤT ====================
 
     def logout(self):
-        self.wait.until(
-            EC.element_to_be_clickable(self.MENU_BUTTON)
-        ).click()
+        menu_button = self.wait.until(
+            EC.element_to_be_clickable(
+                self.MENU_BUTTON
+            )
+        )
 
-        time.sleep(2)
+        self.click_element(menu_button)
 
-        self.wait.until(
-            EC.element_to_be_clickable(self.LOGOUT_LINK)
-        ).click()
+        logout_button = self.wait.until(
+            EC.element_to_be_clickable(
+                self.LOGOUT_LINK
+            )
+        )
 
-        time.sleep(2)
+        self.click_element(logout_button)
 
         self.wait.until(
             EC.visibility_of_element_located(
