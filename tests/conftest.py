@@ -50,7 +50,7 @@ def pytest_runtest_makereport(item, call):
     outcome = yield
     rep = outcome.get_result()
     if rep.when == "call":
-        tc_id = item.name.replace("test_", "").upper()
+        tc_id = item.name.split("[")[0].replace("test_", "").upper()
         if rep.passed:
             test_results[tc_id] = {"status": "Passed", "actual": None}
         else:
