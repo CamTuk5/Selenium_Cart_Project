@@ -5,7 +5,6 @@ from selenium.webdriver.chrome.options import Options
 from openpyxl import load_workbook
 from pages.login_page import LoginPage
 
-# Lưu kết quả từng test case: {"TC_01": {"status": "Passed", "actual": "..."}}
 test_results = {}
 
 
@@ -46,7 +45,6 @@ def problem_user_driver():
         driver.quit()
 
 
-# Tự động bắt kết quả & lý do lỗi sau mỗi hàm test (test_TC_01 -> TC_01)
 @pytest.hookimpl(tryfirst=True, hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     outcome = yield
@@ -54,22 +52,20 @@ def pytest_runtest_makereport(item, call):
     if rep.when == "call":
         tc_id = item.name.replace("test_", "").upper()
         if rep.passed:
-            test_results[tc_id] = {
-                "status": "Passed",
-                "actual": "Hệ thống hoạt động đúng như kết quả mong đợi."
-            }
+            test_results[tc_id] = {"status": "Passed", "actual": None}
         else:
-            if hasattr(rep, "longrepr") and hasattr(rep.longrepr, "reprcrash"):
-                err_msg = rep.longrepr.reprcrash.message
-            else:
-                err_msg = str(rep.longrepr)
+            raw_msg = (
+                rep.longrepr.reprcrash.message
+                if hasattr(rep, "longrepr") and hasattr(rep.longrepr, "reprcrash")
+                else str(rep.longrepr)
+            )
+            clean_msg = raw_msg.split("Stacktrace:")[0].replace("Message:", "").strip()
             test_results[tc_id] = {
                 "status": "Failed",
-                "actual": f"Lỗi thực tế: {err_msg}"
+                "actual": f"Lỗi thực tế: {clean_msg}"
             }
 
 
-# Tự động xuất file Excel mới và điền vào cột G (Actual Result), H (Status), I (Tester)
 def pytest_sessionfinish(session, exitstatus):
     input_excel = "docs/Test_Cases_QuanLyGioHang.xlsx"
     output_excel = "docs/Ket_Qua_Test_Cart.xlsx"
@@ -81,19 +77,19 @@ def pytest_sessionfinish(session, exitstatus):
         for row in range(2, ws.max_row + 1):
             cell_id = str(ws.cell(row=row, column=1).value or "").strip().upper()
             short_id = cell_id.replace("TC_CART_", "TC_")
-
-            matched_key = None
-            if cell_id in test_results:
-                matched_key = cell_id
-            elif short_id in test_results:
-                matched_key = short_id
+            matched_key = (
+                cell_id if cell_id in test_results
+                else (short_id if short_id in test_results else None)
+            )
 
             if matched_key:
                 res = test_results[matched_key]
-                # Ghi đè cột G (Actual Result) khi test Failed để hiển thị rõ bug hệ thống
-                if res["status"] == "Failed":
-                    ws.cell(row=row, column=7).value = res["actual"]
-                ws.cell(row=row, column=8).value = res["status"]          # Cột H: Status
-                ws.cell(row=row, column=9).value = "Team 5 (Automation)"  # Cột I: Tester
+                expected_text = ws.cell(row=row, column=6).value
+
+                ws.cell(row=row, column=7).value = (
+                    expected_text if res["status"] == "Passed" else res["actual"]
+                )
+                ws.cell(row=row, column=8).value = res["status"]
+                ws.cell(row=row, column=9).value = "Nhóm 8 (Automation)"
 
         wb.save(output_excel)

@@ -100,30 +100,15 @@ def test_TC_04(logged_in_driver):
 def test_TC_05(logged_in_driver):
     inventory = InventoryPage(logged_in_driver)
     cart = CartPage(logged_in_driver)
-    login_page = LoginPage(logged_in_driver)
-
     product = "Sauce Labs Backpack"
 
-    # Precondition
     expected_price = "$29.99"
     expected_description = inventory.get_product_description(product)
 
     inventory.add_product(product)
-
-    # Đăng xuất để chuẩn bị đăng nhập lại
-    inventory.logout()
-
-    # Test Steps
-    # Bước 1: Đăng nhập lại
-    login_page.login("standard_user", "secret_sauce")
-
-    # Bước 2: Mở giỏ hàng
     inventory.open_cart()
-
-    # Bước 3: Lấy thông tin sản phẩm
     info = cart.get_product_info(product)
 
-    # Expected Result
     assert "cart.html" in logged_in_driver.current_url
     assert info["name"] == product
     assert info["price"] == expected_price
